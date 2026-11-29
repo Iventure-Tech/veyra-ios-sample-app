@@ -65,14 +65,17 @@ struct GetPaidView: View {
     private enum CreditConfirmState { case waiting, received, unable }
     @State private var creditConfirmState: CreditConfirmState?
     @State private var creditWatchTask: Task<Void, Never>?
-    // An ACCEPTED sale on the result page: the customer was debited and the credit to the
-    // merchant's bank is queued. It is not final, so the page says "wait for approval before
-    // releasing goods", offers no receipt and no credit confirmation, and does not auto-return.
-    // The SDK keeps checking whatever screen is up; this screen only re-reads the stored row and
-    // shows the final status in place when the row has one (see `watchAcceptedPayment`).
+    // A PENDING or ACCEPTED sale on the result page. Neither is final: PENDING means the outcome
+    // isn't known yet (the customer may have been charged), ACCEPTED means the customer was
+    // debited and the credit to the merchant's bank is queued. The page says so, offers no
+    // receipt and no credit confirmation, and does not auto-return. The SDK keeps checking
+    // whatever screen is up; this screen only re-reads the stored row and shows the status in
+    // place as it moves (PENDING → ACCEPTED → final; see `watchOpenPayment`).
     private enum AcceptedState: Equatable {
-        case waiting
+        case waiting(status: String)
         case settled(status: String, reason: String?)
+
+        var isWaiting: Bool { if case .waiting = self { return true } else { return false } }
     }
     @State private var acceptedState: AcceptedState?
     @State private var acceptedWatchTask: Task<Void, Never>?
@@ -178,7 +181,7 @@ struct GetPaidView: View {
     /// so the sheet isn't dismissed under the merchant; failures alert, never a dead tap.
     @ViewBuilder
     private var viewReceiptButton: some View {
-        if let reference = lastPaymentReference, acceptedState != .waiting {
+        if let reference = lastPaymentReference, acceptedState?.isWaiting != true {
             Button("View receipt") {
                 autoReturnTask?.cancel()
                 Task { @MainActor in
@@ -544,7 +547,7 @@ struct GetPaidView: View {
                         lastPaymentReference = txRef
                         VeyraSoftPOS.shared.cancelQrExpiry()
                         qrState = .accepted
-                        watchAcceptedPayment(reference: txRef)
+                        watchOpenPayment(reference: txRef, status: ResponseStatus.accepted)
                         break watch
                     case .final:
                         showQrSaleSettled(reference: txRef, row: row)
@@ -610,7 +613,7 @@ struct GetPaidView: View {
                     acceptedWatchTask = nil
                     lastPaymentReference = reference
                     qrState = .accepted
-                    watchAcceptedPayment(reference: reference)
+                    watchOpenPayment(reference: reference, status: ResponseStatus.accepted)
                     return
                 case .final:
                     acceptedWatchTask = nil
@@ -793,9 +796,9 @@ struct GetPaidView: View {
                 // An approved tap carries the credit facts, so it enters the same "confirming
                 // credit" wait as the QR rails. The watch renders the stored row and owns only
                 // this result's hold — the polling is the SDK's, app-scoped.
-                // Accepted is not final: no hold, no receipt, no credit confirmation. Wait.
-                if result.responseStatus == ResponseStatus.accepted {
-                    watchAcceptedPayment(reference: result.merchantTransactionReference)
+                // PENDING and ACCEPTED are not final: no hold, no receipt, no credit confirmation. Wait.
+                if result.responseStatus == ResponseStatus.accepted || result.responseStatus == ResponseStatus.pending {
+                    watchOpenPayment(reference: result.merchantTransactionReference, status: result.responseStatus)
                     return
                 }
                 scheduleAutoReturn()
@@ -958,9 +961,11 @@ struct GetPaidView: View {
                 // render the stored row until the answer lands. The 60s hold is armed for every
                 // terminal outcome; watchCreditConfirmation cancels it while the sale is waiting
                 // and starts a fresh one once the answer is displayed.
-                // Accepted is not final: no hold, no receipt, no credit confirmation. Wait.
-                if outcome.responseStatus == ResponseStatus.accepted {
-                    watchAcceptedPayment(reference: outcome.merchantTransactionReference)
+                // PENDING and ACCEPTED are not final: no hold, no receipt, no credit confirmation. Wait.
+                // PENDING is not a decline: the customer may have been charged. Show it as pending
+                // and update in place, like ACCEPTED.
+                if outcome.responseStatus == ResponseStatus.accepted || outcome.responseStatus == ResponseStatus.pending {
+                    watchOpenPayment(reference: outcome.merchantTransactionReference, status: outcome.responseStatus)
                     return
                 }
                 scheduleAutoReturn()
@@ -1024,31 +1029,38 @@ struct GetPaidView: View {
         }
     }
 
-    /// What an accepted sale shows: the wait, then its final status once the stored row has one.
+    /// What an open (PENDING or ACCEPTED) sale shows: the wait, then its final status once the
+    /// stored row has one.
     private var acceptedOutcome: TapOutcome? {
         switch acceptedState {
-        case .waiting: return TapOutcome(status: ResponseStatus.accepted)
+        case .waiting(let status): return TapOutcome(status: status)
         case .settled(let status, let reason): return TapOutcome(status: status, reason: reason)
         case nil: return nil
         }
     }
 
-    /// ACCEPTED, on every rail: hold the result (no auto-return) and re-read the sale's stored row
-    /// every few seconds until it is final: `APPROVED` (the credit went through; the receipt and
-    /// credit confirmation become available) or `FAILED` / `CREDIT_FAILED` (the credit failed and
-    /// the debit was reversed). Render-only: the SDK owns the checking and keeps at it when this
-    /// screen is gone, and the transactions list shows the same row.
-    private func watchAcceptedPayment(reference: String?) {
+    /// PENDING or ACCEPTED, on every rail: hold the result (no auto-return) and re-read the sale's
+    /// stored row every few seconds until it is final: `APPROVED` (the receipt and credit
+    /// confirmation become available), `DECLINED`, or `FAILED` (for an accepted sale,
+    /// `CREDIT_FAILED`: the credit failed and the debit was reversed). A PENDING sale that becomes
+    /// ACCEPTED shows that in place and keeps waiting. Render-only: the SDK owns the checking and
+    /// keeps at it when this screen is gone, and the transactions list shows the same row.
+    private func watchOpenPayment(reference: String?, status: String) {
         acceptedWatchTask?.cancel()
-        acceptedState = .waiting
+        acceptedState = .waiting(status: status)
         cancelAutoReturn()
         guard let reference, !reference.isEmpty else { return }
         acceptedWatchTask = Task { @MainActor in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 guard !Task.isCancelled else { return }
-                guard let row = try? await VeyraSoftPOS.shared.transaction(merchantTransactionReference: reference),
-                      [ResponseStatus.approved, ResponseStatus.declined, ResponseStatus.failed, ResponseStatus.retry]
+                guard let row = try? await VeyraSoftPOS.shared.transaction(merchantTransactionReference: reference)
+                else { continue }
+                if row.status == ResponseStatus.accepted, acceptedState != .waiting(status: ResponseStatus.accepted) {
+                    acceptedState = .waiting(status: ResponseStatus.accepted)
+                    continue
+                }
+                guard [ResponseStatus.approved, ResponseStatus.declined, ResponseStatus.failed, ResponseStatus.retry]
                         .contains(row.status) else { continue }
                 acceptedWatchTask = nil
                 acceptedState = .settled(status: row.status, reason: row.responseStatusReason)

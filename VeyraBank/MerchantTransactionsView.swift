@@ -121,8 +121,9 @@ struct MerchantTransactionsView: View {
         }
     }
 
-    /// Final statuses have receipts; a
-    /// PENDING row shows no control rather than a dead tap.
+    /// Final statuses have receipts. A PENDING or ACCEPTED row has none (the SDK's `receipt(...)`
+    /// returns nil for it), so it shows no control rather than a dead tap; the control appears
+    /// once a status check turns the row final.
     private static func hasReceipt(_ tx: MerchantTransaction) -> Bool {
         ["APPROVED", "DECLINED", "FAILED", "RETRY"].contains(tx.status)
     }
@@ -342,7 +343,9 @@ struct MerchantTransactionsView: View {
     }
 
     private func loadReceipt(_ reference: String) async {
-        // Distinguish "load failed / no receipt" (alert) from success (sheet).
+        // Distinguish "load failed / no receipt" (alert) from success (sheet). Nil means no
+        // receipt exists for the payment (it is not final), which the button's gate should
+        // already have ruled out.
         if let loaded = try? await VeyraSoftPOS.shared.receipt(merchantTransactionReference: reference) {
             receipt = loaded
         } else {

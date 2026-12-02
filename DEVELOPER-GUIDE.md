@@ -1182,6 +1182,8 @@ guard let receipt = try await softpos.receipt(merchantTransactionReference: refe
 
 The receipt returns the payload string (`qrPayload`) for you to render, and carries `transactionHash` — the join key the customer wallet verifies against before storing the receipt.
 
+No receipt exists while a payment is `PENDING` or `ACCEPTED`: `receipt(merchantTransactionReference:)` returns `nil` then, so don't offer Show receipt until the outcome is final (`APPROVED`, `DECLINED`, `FAILED` or `RETRY`).
+
 #### `softpos.transactionStatus`
 
 Backend status query by reference: `transactionStatus(merchantTransactionReference:transactionDate:)` (date `YYYY-MM-DD`) for the stored merchant → `VeyraLookup<[TransactionStatus]>`: `value` is the gateway's rows (`responseStatus` + `responseStatusReason` — branch on these —, `responseCode`, `amountMinorUnits`, `merchantTransactionReference`, `merchantID`, `transactionID`, `merchantStatus`, `creditTransactionID`, `isCreditConfirmationSupported`), or `nil` with a `failureReason` when the query could not be made. It writes nothing. Use the local history for everyday listing; this is for reconciliation against the backend.
@@ -2199,6 +2201,8 @@ else if let updated = lookup.value { live = updated }     // nil if unknown here
 #### `processReceipt` / `receipts` / `receiptForTransaction`
 
 Scan a merchant's **receipt QR** to store the customer's copy. The SDK decodes, validates that the receipt matches a payment this wallet actually made, de-duplicates and stores it.
+
+No receipt exists while a payment is `PENDING` or `ACCEPTED` (the merchant's `receipt(merchantTransactionReference:)` returns `nil` then), so don't offer Scan receipt or View receipt on a transaction until its outcome is final (`APPROVED`, `DECLINED`, `FAILED` or `RETRY`). An unscoped scan of such a payment's receipt is refused `PAYMENT_NOT_CONFIRMED`.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|

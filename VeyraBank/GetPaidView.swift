@@ -208,9 +208,11 @@ struct GetPaidView: View {
         "\(lastPaymentReference ?? "")|\(acceptedState?.isWaiting == true)"
     }
 
-    /// No receipt while the payment is PENDING or ACCEPTED: offer the button only once the SDK
-    /// has one. The tap still fetches it fresh (the credit facts may have landed since). A
-    /// failed check is not "no receipt": the button stays, and its tap alerts if it fails again.
+    /// Only an APPROVED, DECLINED or FAILED payment has a receipt: none while PENDING or ACCEPTED
+    /// and none for RETRY. Offer the button only when the stored row has one of those statuses
+    /// and the SDK has a receipt. The tap still fetches it fresh (the credit facts may have
+    /// landed since). A failed check is not "no receipt": the button stays, and its tap alerts if
+    /// it fails again.
     private func checkResultReceipt() async {
         guard let reference = lastPaymentReference, acceptedState?.isWaiting != true else {
             resultReceiptOffered = false
@@ -218,6 +220,10 @@ struct GetPaidView: View {
         }
         resultReceiptOffered = false
         do {
+            let row = try await VeyraSoftPOS.shared.transaction(merchantTransactionReference: reference)
+            guard let status = row?.status,
+                  [ResponseStatus.approved, ResponseStatus.declined, ResponseStatus.failed].contains(status)
+            else { return }
             let receipt = try await VeyraSoftPOS.shared.receipt(merchantTransactionReference: reference)
             if !Task.isCancelled { resultReceiptOffered = receipt != nil }
         } catch {

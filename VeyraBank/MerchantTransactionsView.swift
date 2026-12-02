@@ -121,11 +121,12 @@ struct MerchantTransactionsView: View {
         }
     }
 
-    /// Final statuses have receipts. A PENDING or ACCEPTED row has none (the SDK's `receipt(...)`
-    /// returns nil for it), so it shows no control rather than a dead tap; the control appears
-    /// once a status check turns the row final.
+    /// Only APPROVED, DECLINED and FAILED rows have receipts. A PENDING or ACCEPTED row has none
+    /// (the SDK's `receipt(...)` returns nil for it) and neither does RETRY, so those show no
+    /// control rather than a dead tap; the control appears once a status check turns the row
+    /// APPROVED, DECLINED or FAILED.
     private static func hasReceipt(_ tx: MerchantTransaction) -> Bool {
-        ["APPROVED", "DECLINED", "FAILED", "RETRY"].contains(tx.status)
+        ["APPROVED", "DECLINED", "FAILED"].contains(tx.status)
     }
 
     private func row(_ tx: MerchantTransaction) -> some View {

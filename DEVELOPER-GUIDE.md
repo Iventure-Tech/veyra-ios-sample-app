@@ -1182,7 +1182,7 @@ guard let receipt = try await softpos.receipt(merchantTransactionReference: refe
 
 The receipt returns the payload string (`qrPayload`) for you to render, and carries `transactionHash` — the join key the customer wallet verifies against before storing the receipt.
 
-No receipt exists while a payment is `PENDING` or `ACCEPTED`: `receipt(merchantTransactionReference:)` returns `nil` then, so don't offer Show receipt until the outcome is final (`APPROVED`, `DECLINED`, `FAILED` or `RETRY`).
+Only an `APPROVED`, `DECLINED` or `FAILED` payment has a receipt. No receipt exists while a payment is `PENDING` or `ACCEPTED` (`receipt(merchantTransactionReference:)` returns `nil` then), and a `RETRY` payment has none either, so don't offer Show receipt for any of these.
 
 #### `softpos.transactionStatus`
 
@@ -2202,7 +2202,7 @@ else if let updated = lookup.value { live = updated }     // nil if unknown here
 
 Scan a merchant's **receipt QR** to store the customer's copy. The SDK decodes, validates that the receipt matches a payment this wallet actually made, de-duplicates and stores it.
 
-No receipt exists while a payment is `PENDING` or `ACCEPTED` (the merchant's `receipt(merchantTransactionReference:)` returns `nil` then), so don't offer Scan receipt or View receipt on a transaction until its outcome is final (`APPROVED`, `DECLINED`, `FAILED` or `RETRY`). An unscoped scan of such a payment's receipt is refused `PAYMENT_NOT_CONFIRMED`.
+Only an `APPROVED`, `DECLINED` or `FAILED` payment has a receipt. No receipt exists while a payment is `PENDING` or `ACCEPTED` (the merchant's `receipt(merchantTransactionReference:)` returns `nil` then), and a `RETRY` payment has none either, so don't offer Scan receipt or View receipt on such a transaction. An unscoped scan of a `PENDING` or `ACCEPTED` payment's receipt is refused `PAYMENT_NOT_CONFIRMED`.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|

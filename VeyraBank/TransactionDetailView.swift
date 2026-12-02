@@ -1,8 +1,8 @@
 // Wallet transaction detail: one history row —
 // amount / merchant / status / recorded time — with two receipt
 // actions: View receipt (when one is linked by transaction
-// hash) and Scan receipt (camera QR → processReceipt → saved + shown), offered only once the
-// payment's outcome is final. Failures are always surfaced (no silent try?).
+// hash) and Scan receipt (camera QR → processReceipt → saved + shown), offered only for an
+// APPROVED, DECLINED or FAILED payment. Failures are always surfaced (no silent try?).
 import SwiftUI
 import VeyraWallet
 
@@ -160,10 +160,11 @@ struct TransactionDetailView: View {
                     }
                 }
             }
-            // No receipt exists while the payment is PENDING or ACCEPTED, so neither View receipt
-            // nor Scan receipt is offered until the outcome is final. Gated on `liveRow`, so a
-            // status check that resolves the row brings both back without leaving the screen.
-            if tx.transactionHash != nil && isFinal {
+            // Only an APPROVED, DECLINED or FAILED payment has a receipt: none while PENDING or
+            // ACCEPTED, and none for RETRY. Neither View receipt nor Scan receipt is offered
+            // otherwise. Gated on `liveRow`, so a status check that resolves the row brings both
+            // back without leaving the screen.
+            if tx.transactionHash != nil && hasReceipt {
                 Section {
                     if linkedReceipt != nil {
                         Button {
@@ -304,12 +305,12 @@ struct TransactionDetailView: View {
     /// Is this row still awaiting an outcome? A status this build does not recognise is open too —
     /// unknown values are carried raw, and an unresolved row must not read as settled just because
     /// we cannot name its status.
-    /// The outcome is final: the only statuses a receipt can exist for. PENDING and ACCEPTED
-    /// (and a row with no status yet) are not.
-    private var isFinal: Bool {
+    /// The only statuses a receipt can exist for: APPROVED, DECLINED, FAILED. PENDING and
+    /// ACCEPTED (not final), RETRY, and a row with no status yet have none.
+    private var hasReceipt: Bool {
         let stated = liveRow.authorizationStatus?
             .trimmingCharacters(in: .whitespaces).uppercased() ?? ""
-        return ["APPROVED", "DECLINED", "FAILED", "RETRY"].contains(stated)
+        return ["APPROVED", "DECLINED", "FAILED"].contains(stated)
     }
 
     private var isOpen: Bool {

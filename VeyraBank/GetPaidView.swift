@@ -47,6 +47,10 @@ struct GetPaidView: View {
     @State private var lastPaymentReference: String?
     @State private var resultReceipt: MerchantReceipt?
     @State private var resultReceiptError = false
+    // Whether the result screen offers View receipt at all. Checked against the SDK when the
+    // result changes: `receipt(...)` returns nil while the payment is PENDING or ACCEPTED (no
+    // receipt exists yet), and then there is no button rather than one that always fails.
+    @State private var resultReceiptOffered = false
     @State private var autoReturnTask: Task<Void, Never>?
     // Beneficiary credit confirmation on the CPM and MPM results. Polling is
     // SDK-owned and app-scoped — never screen-scoped: the SDK's background sweep keeps asking
@@ -164,6 +168,9 @@ struct GetPaidView: View {
         // Entering the amount screen while not active kicks an immediate
         // backend status check so the screen unlocks as soon as the merchant goes active.
         .task { await refreshStatusIfInactive() }
+        // Re-decide whether View receipt is offered whenever the result's payment or its
+        // open/final state changes, e.g. when an open sale turns final in place.
+        .task(id: resultReceiptKey) { await checkResultReceipt() }
         // The post-payment receipt sheet + failure alert, reachable from any
         // result surface (tap / MPM / CPM).
         .sheet(item: Binding(get: { resultReceipt.map { ReceiptBox(receipt: $0) } },
@@ -181,7 +188,7 @@ struct GetPaidView: View {
     /// so the sheet isn't dismissed under the merchant; failures alert, never a dead tap.
     @ViewBuilder
     private var viewReceiptButton: some View {
-        if let reference = lastPaymentReference, acceptedState?.isWaiting != true {
+        if let reference = lastPaymentReference, acceptedState?.isWaiting != true, resultReceiptOffered {
             Button("View receipt") {
                 autoReturnTask?.cancel()
                 Task { @MainActor in
@@ -194,6 +201,33 @@ struct GetPaidView: View {
             }
             .font(.footnote)
             .tint(.white)
+        }
+    }
+
+    private var resultReceiptKey: String {
+        "\(lastPaymentReference ?? "")|\(acceptedState?.isWaiting == true)"
+    }
+
+    /// Only an APPROVED, DECLINED or FAILED payment has a receipt: none while PENDING or ACCEPTED
+    /// and none for RETRY. Offer the button only when the stored row has one of those statuses
+    /// and the SDK has a receipt. The tap still fetches it fresh (the credit facts may have
+    /// landed since). A failed check is not "no receipt": the button stays, and its tap alerts if
+    /// it fails again.
+    private func checkResultReceipt() async {
+        guard let reference = lastPaymentReference, acceptedState?.isWaiting != true else {
+            resultReceiptOffered = false
+            return
+        }
+        resultReceiptOffered = false
+        do {
+            let row = try await VeyraSoftPOS.shared.transaction(merchantTransactionReference: reference)
+            guard let status = row?.status,
+                  [ResponseStatus.approved, ResponseStatus.declined, ResponseStatus.failed].contains(status)
+            else { return }
+            let receipt = try await VeyraSoftPOS.shared.receipt(merchantTransactionReference: reference)
+            if !Task.isCancelled { resultReceiptOffered = receipt != nil }
+        } catch {
+            if !Task.isCancelled { resultReceiptOffered = true }
         }
     }
 

@@ -302,9 +302,6 @@ struct TransactionDetailView: View {
         }
     }
 
-    /// Is this row still awaiting an outcome? A status this build does not recognise is open too —
-    /// unknown values are carried raw, and an unresolved row must not read as settled just because
-    /// we cannot name its status.
     /// The only statuses a receipt can exist for: APPROVED, DECLINED, FAILED. PENDING and
     /// ACCEPTED (not final), RETRY, and a row with no status yet have none.
     private var hasReceipt: Bool {
@@ -313,6 +310,9 @@ struct TransactionDetailView: View {
         return ["APPROVED", "DECLINED", "FAILED"].contains(stated)
     }
 
+    /// Is this row still awaiting an outcome? A status this build does not recognise is open too —
+    /// unknown values are carried raw, and an unresolved row must not read as settled just because
+    /// we cannot name its status.
     private var isOpen: Bool {
         let stated = liveRow.authorizationStatus?
             .trimmingCharacters(in: .whitespaces).uppercased() ?? ""

@@ -2357,11 +2357,25 @@ One listener receives every change as a `TokenKeyStateEvent` — `tokenUniqueRef
 can never be re-keyed on this phone, `deviceNotBound` is `true` and `requiresOnline` is `false`
 (going online cannot help), so check `deviceNotBound` before un-greying a card.
 
+**When a greyed-out card can pay again.** When a refresh gives new keys to a card that had none, the SDK
+sends this event with `requiresOnline == false`, on the main thread. Reload the card list in the listener
+and the card is drawn as payable straight away, while the customer is still on the screen:
+
+```swift
+try wallet.observeTokenKeyStateChanged { _ in
+    Task { await reloadCards() }   // tokens() already reports the new state
+}
+```
+
+The event is sent only when the state changes: a refresh of a card that could already pay sends nothing.
+This needs SDK 3.0.11 or later. Earlier versions did not send it for the selected card, so that card could
+stay grey until the list was next read.
+
 **Read this limit before you word your UI.** It fires from the two moments the SDK is actually
-running: a payment using a key, and a refresh delivering new ones. Payment keys *also* expire by
+running: a payment using a card's last key, and a refresh giving new keys to a card that had none. Payment keys *also* expire by
 clock, with no SDK code running — **nothing fires for that**, and such a card simply reads as
-`requiresOnline` on your next `tokens()`. The first evaluation of a card after launch is a silent
-baseline for the same reason. Keep reading the card list when a screen appears.
+`requiresOnline` on your next `tokens()`. The first time the SDK evaluates a card after launch it only
+records the state, except that keys arriving for a card that had none are always announced. Keep reading the card list when a screen appears.
 
 There is deliberately no API to trigger a key refresh — the SDK owns when keys are replenished.
 `stopObservingTokenKeyStateChanged()` clears the observer.

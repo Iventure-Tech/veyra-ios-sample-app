@@ -7,8 +7,8 @@ sides of a contactless payment:
 - **Get paid (SoftPOS merchant):** registration & profile, NFC tap acceptance, get-paid QR
   (merchant-presented), charging a customer's payment QR (consumer-presented), transaction
   history and receipt QRs.
-- **Pay (wallet customer):** add card (account tokenisation), token activation, scan-to-pay,
-  show-QR-to-pay, card states, transaction history and receipts.
+- **Pay (wallet customer):** add token (account tokenisation), token activation, scan-to-pay,
+  show-QR-to-pay, token states, transaction history and receipts.
 
 > Tap-to-**pay** (card emulation) is not available on iOS — Apple restricts card emulation —
 > so the iOS wallet pays by QR. Tap **acceptance** works on NFC-capable iPhones.

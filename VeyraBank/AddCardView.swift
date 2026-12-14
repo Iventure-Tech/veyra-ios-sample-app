@@ -1,4 +1,4 @@
-// Add a card: choose your bank, check account eligibility, digitise —
+// Add a token: choose your bank, check account eligibility, digitise —
 // reached from the wallet
 // screen's `+`. Prefill comes from SampleData and the signed-in customer — never hardcode demo
 // values in a view. Customer id, account name, BVN and email are editable, and what is
@@ -21,7 +21,7 @@ struct AddCardView: View {
     @State private var banksState: BanksState = .loading
     @State private var accountNumber: String
     @State private var selectedInstitutionCode: String
-    // Who is adding the card, as entered on this form (pre-filled, editable). The customer id is
+    // Who is adding the token, as entered on this form (pre-filled, editable). The customer id is
     // signed in to the SDKs and sent as the consumer id.
     @State private var customerID: String
     @State private var accountName: String
@@ -37,7 +37,7 @@ struct AddCardView: View {
     @State private var digitiseSucceeded = false
     @State private var digitiseError: String?
     @State private var formError: String?
-    // Your reference for this add-card attempt. Passing one is what makes the digitise
+    // Your reference for this add-token attempt. Passing one is what makes the digitise
     // cancellable: Cancel names it with `cancelDigitise(clientRequestID:)`. A fresh one per
     // attempt; a cancelled attempt sent nothing, so its retry may reuse it — this sample just
     // takes a fresh one.
@@ -109,7 +109,7 @@ struct AddCardView: View {
                     Text(eligibilityError).font(.footnote).foregroundStyle(Brand.crimson)
                 }
             }
-            Section("Add card (digitise)") {
+            Section("Add token (digitise)") {
                 Button("Digitise this account") { Task { await digitise() } }
                     .disabled(accountNumber.trimmingCharacters(in: .whitespaces).isEmpty || digitising)
                 if digitising {
@@ -139,13 +139,13 @@ struct AddCardView: View {
                 }
             }
         }
-        .navigationTitle("Add a card")
+        .navigationTitle("Add a token")
         .task { await loadBanks() }
     }
 
     private func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespaces) }
 
-    /// Checks the identity fields and signs in the customer they name. The card belongs to that
+    /// Checks the identity fields and signs in the customer they name. The token belongs to that
     /// customer, so if someone else is signed in the SDKs switch first. False (with a message on
     /// the form) when a field is blank; nothing is sent then.
     private func signInEnteredCustomer() -> Bool {
@@ -164,7 +164,7 @@ struct AddCardView: View {
         value.range(of: #"^[^@\s]+@[^@\s]+\.[^@\s]+$"#, options: .regularExpression) != nil
     }
 
-    /// The display name of the currently selected bank (for the stored card record).
+    /// The display name of the currently selected bank (for the stored token record).
     private var selectedBankName: String? {
         if case .loaded(let banks) = banksState {
             return banks.first(where: { $0.institutionCode == selectedInstitutionCode })?.name
@@ -262,20 +262,20 @@ struct AddCardView: View {
                 return
             }
             // Every digitise ends with an outcome. FAILED / DECLINED / NOT_SENT carry the reason;
-            // digitise is never PENDING — an answer that never arrived is FAILED: add the card again.
+            // digitise is never PENDING — an answer that never arrived is FAILED: add the token again.
             let stored = r.tokenStored ? " · token stored" : ""
             let tur = r.tokenUniqueReference.map { " · \($0)" } ?? ""
             let reason = r.responseStatusReason.map { " (\($0))" } ?? ""
             digitiseResult = "\(r.responseStatus ?? "unknown")\(reason) · \(r.responseCode ?? "-")\(tur)\(stored)"
             digitiseSucceeded = r.tokenStored
-            // "Remove card" later names this add-card attempt by its ID.
+            // "Remove token" later names this add-token attempt by its ID.
             CardRequestIDs.record(r)
-            // Sent, but no usable answer: the server may have created a card this phone never
+            // Sent, but no usable answer: the server may have created a token this phone never
             // received. Switch it off by this attempt's ID; the next "Add" is a new attempt.
             if Self.shouldDeactivateLostDigitise(r), let lostID = r.clientRequestID {
                 let cleanup = try await VeyraWallet.shared.deactivateDigitise(clientRequestID: lostID)
                 let answer = [cleanup.responseStatus, cleanup.responseStatusReason].compactMap { $0 }.joined(separator: " / ")
-                digitiseResult = (digitiseResult ?? "") + "\nAny card this attempt created was switched off: \(answer)"
+                digitiseResult = (digitiseResult ?? "") + "\nAny token this attempt created was switched off: \(answer)"
             }
         } catch {
             digitiseError = String(describing: error)
@@ -283,8 +283,8 @@ struct AddCardView: View {
     }
 
     /// Only a digitise that was sent and got no usable answer (`FAILED` with `NO_RESPONSE_RECEIVED` or
-    /// `UPSTREAM_ERROR`) may have left a card on the server that this phone never received. Anything
-    /// else created nothing or delivered its card, so there is nothing to switch off.
+    /// `UPSTREAM_ERROR`) may have left a token on the server that this phone never received. Anything
+    /// else created nothing or delivered its token, so there is nothing to switch off.
     static func shouldDeactivateLostDigitise(_ r: DigitiseResult) -> Bool {
         r.responseStatus == ResponseStatus.failed &&
             ["NO_RESPONSE_RECEIVED", "UPSTREAM_ERROR"].contains(r.responseStatusReason ?? "") &&

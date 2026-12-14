@@ -178,9 +178,9 @@ struct ShowToPayView: View {
                     // The customer dismissed the sheet — back to amount entry, no error banner.
                     break
                 case "DEVICE_NOT_BOUND":
-                    // The card was added on another device, or before this app was reinstalled, and
+                    // The token was added on another device, or before this app was reinstalled, and
                     // will never be given payment keys here. Neither going online nor a smaller amount helps.
-                    errorMessage = "This card can't pay on this phone — remove it and add it again on this phone"
+                    errorMessage = "This token can't pay on this phone — remove it and add it again on this phone"
                 default:
                     // ONLINE_REQUIRED, AMOUNT_EXCEEDS_CARD_LIMIT, AUTH_UNAVAILABLE, TOKEN_NOT_ACTIVE, …:
                     // the SDK's message says what to do.

@@ -506,7 +506,7 @@ struct WalletReceiptDetailView: View {
                     row("Status", receipt.transactionStatus)
                     row("Type", receipt.transactionType)
                     row("Time", receipt.transactionTime)
-                    if let card = receipt.maskedToken, !card.isEmpty { row("Card", card) }
+                    if let card = receipt.maskedToken, !card.isEmpty { row("Token", card) }
                     if let ref = receipt.merchantTransactionReference, !ref.isEmpty { row("Reference", ref) }
                     if let txnId = receipt.transactionID, !txnId.isEmpty { row("Transaction ID", txnId) }
                     if let creditId = receipt.creditTransactionID, !creditId.isEmpty { row("Credit transaction ID", creditId) }

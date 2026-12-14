@@ -25,7 +25,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Confirm payments with Face ID.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location is sent with each payment and card you add, to help check that each payment is really yours.</string>
+	<string>Your location is sent with each payment and token you add, to help check that each payment is really yours.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>VeyraAppleTeamID</key>

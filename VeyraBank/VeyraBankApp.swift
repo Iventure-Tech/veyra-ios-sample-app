@@ -1,6 +1,6 @@
 // Veyra Bank — iOS sample app for the Veyra SDK.
 // Demonstrates both roles of a combined integration: Home / Get paid (SoftPOS merchant:
-// tap acceptance, get-paid QR, charge a customer QR) / Pay (wallet: add card, scan-to-pay,
+// tap acceptance, get-paid QR, charge a customer QR) / Pay (wallet: add token, scan-to-pay,
 // show-QR-to-pay, history & receipts). Black + crimson (#C1272D).
 // Identifiers and the connection to Veyra (mode + credentials or your bank backend) come from
 // Config/Veyra.xcconfig — see AppProvider and the README for setup.
@@ -132,8 +132,8 @@ struct HomeView: View {
     @State private var merchantActionMessage: String?
     @State private var signedIn = DemoSession.isSignedIn
     @State private var customerID = DemoSession.customerID
-    // Location, asked once before the first payment or card added (see LocationAsk). Both sides start
-    // payments, and Pay adds cards, so the ask runs before either screen opens.
+    // Location, asked once before the first payment or token added (see LocationAsk). Both sides start
+    // payments, and Pay adds tokens, so the ask runs before either screen opens.
     @ObservedObject private var locationAsk = LocationAsk.shared
     @State private var showGetPaid = false
     @State private var showPay = false
@@ -173,7 +173,7 @@ struct HomeView: View {
                 Button {
                     locationAsk.beforePayment { showPay = true }
                 } label: {
-                    HomeTile(title: "Pay", subtitle: "Wallet — add a card: choose your bank")
+                    HomeTile(title: "Pay", subtitle: "Wallet — add a token: choose your bank")
                 }
                 .disabled(!signedIn)
                 .opacity(signedIn ? 1 : 0.45)

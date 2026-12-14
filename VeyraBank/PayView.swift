@@ -1,9 +1,9 @@
 // Pay (wallet) — the wallet screen: Apple-Wallet-style stack of the
-// tokenised cards this device holds, with `+` to add more (bank → eligibility → digitise,
-// AddCardView). Home "Pay" lands here; an empty wallet offers "Add your first card".
+// tokens this device holds, with `+` to add more (bank → eligibility → digitise,
+// AddCardView). Home "Pay" lands here; an empty wallet offers "Add your first token".
 // The SDK's token registry drives the list; the active token wears a badge, and each
-// card's context menu offers "Set as active" / "Deactivate" (deactivate wipes the token's
-// on-device material and promotes the next card — watch the badge move).
+// token's context menu offers "Set as active" / "Deactivate" (deactivate wipes the token's
+// on-device material and promotes the next token — watch the badge move).
 import SwiftUI
 import VeyraSDK
 import VeyraWallet
@@ -16,20 +16,20 @@ struct PayView: View {
     }
 
     @State private var state: CardsState = .loading
-    /// The card brought to the front (Apple-Wallet-style focus); nil = fanned stack.
+    /// The token brought to the front (Apple-Wallet-style focus); nil = fanned stack.
     @State private var selectedID: String?
     @State private var actionError: String?
-    /// The card queued for removal — drives the confirmation dialog.
+    /// The token queued for removal — drives the confirmation dialog.
     @State private var pendingRemoval: Token?
     @State private var working = false
-    /// Payment-keys state for the focused card.
+    /// Payment-keys state for the focused token.
 
     /// A payment refused before anything was sent — shown to the payer, and kept apart from
     /// `actionError` because it is not an error in the call the user just made.
     @State private var refusal: String?
-    /// The card whose refusals are currently observed, so the registration follows the selection.
+    /// The token whose refusals are currently observed, so the registration follows the selection.
     @State private var observedRefusalsFor: String?
-    /// Re-derive card state when the app returns to the foreground — the SDK's
+    /// Re-derive token state when the app returns to the foreground — the SDK's
     /// scene-active lifecycle sync may have changed statuses (suspended/unfrozen/wiped).
     @Environment(\.scenePhase) private var scenePhase
 
@@ -37,10 +37,10 @@ struct PayView: View {
         Group {
             switch state {
             case .loading:
-                ProgressView("Loading your cards…")
+                ProgressView("Loading your tokens…")
             case .failed(let message):
                 VStack(spacing: 8) {
-                    Text("Couldn't load your cards")
+                    Text("Couldn't load your tokens")
                     Text(message).font(.footnote).foregroundStyle(Brand.crimson)
                     Button("Retry") { Task { await reload() } }
                 }
@@ -54,7 +54,7 @@ struct PayView: View {
         .navigationTitle("Wallet")
         .toolbar {
             // Scan to pay — only
-            // meaningful with a card in the wallet (payments use the active token).
+            // meaningful with a token in the wallet (payments use the active token).
             ToolbarItem(placement: .navigationBarTrailing) {
                 if case .loaded(let cards) = state, !cards.isEmpty {
                     NavigationLink {
@@ -63,7 +63,7 @@ struct PayView: View {
                         Image(systemName: "qrcode.viewfinder")
                     }
                     .accessibilityLabel("Scan to pay")
-                    // No pay affordance while the active card must go online
+                    // No pay affordance while the active token must go online
                     // first or is suspended server-side.
                     .disabled(activeCardBlocked(cards))
                 }
@@ -86,7 +86,7 @@ struct PayView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
-                .accessibilityLabel("Add card")
+                .accessibilityLabel("Add token")
             }
         }
         // Mode is SDK-managed: wallet payments claim WALLET at the point of use and the SDK
@@ -96,7 +96,7 @@ struct PayView: View {
             observeCardState()
         }
         // The app-level scene hook runs the SDK's lifecycle sync; reload afterwards so
-        // the wallet reflects any status change (suspended card greys, deactivated card leaves).
+        // the wallet reflects any status change (suspended token greys, deactivated token leaves).
         //
         // This stays even though the SDK now pushes those changes: the observers below do not
         // replay, so a change applied while this app was suspended is learned here, on the way
@@ -117,14 +117,14 @@ struct PayView: View {
                 .overlay(
                     VStack(spacing: 10) {
                         Image(systemName: "creditcard").font(.largeTitle)
-                        Text("No cards yet").font(.headline)
+                        Text("No tokens yet").font(.headline)
                     }
                     .foregroundStyle(.gray)
                 )
             NavigationLink {
                 AddCardView()
             } label: {
-                Label("Add your first card", systemImage: "plus.circle.fill")
+                Label("Add your first token", systemImage: "plus.circle.fill")
                     .font(.headline)
                     .padding(.horizontal, 20).padding(.vertical, 12)
                     .background(Brand.crimson, in: Capsule())
@@ -134,7 +134,7 @@ struct PayView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Apple-Wallet-style stack: fanned cards peeking; tapping one brings it to the front and
+    /// Apple-Wallet-style stack: fanned tokens peeking; tapping one brings it to the front and
     /// compresses the rest below; tapping again returns to the fan.
     private func cardStack(_ cards: [Token]) -> some View {
         ScrollView {
@@ -155,7 +155,7 @@ struct PayView: View {
                                 Button {
                                     Task { await setActive(card.tokenUniqueReference) }
                                 } label: {
-                                    Label("Set as active card", systemImage: "checkmark.circle")
+                                    Label("Set as active token", systemImage: "checkmark.circle")
                                 }
                             }
                             Button(role: .destructive) {
@@ -172,7 +172,7 @@ struct PayView: View {
             .padding(.bottom, CGFloat(cards.count) * 84 + 260)
         }
         .safeAreaInset(edge: .bottom) {
-            // Visible call-to-action bar for the focused card (tap a card to focus it) — the
+            // Visible call-to-action bar for the focused token (tap a token to focus it) — the
             // discoverable home for Set-active / Remove, alongside the long-press context menu.
             if let selectedID, let card = cards.first(where: { $0.id == selectedID }) {
                 cardActions(card)
@@ -194,12 +194,12 @@ struct PayView: View {
             }
         }
         .confirmationDialog(
-            "Remove this card?",
+            "Remove this token?",
             isPresented: Binding(get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }),
             titleVisibility: .visible,
             presenting: pendingRemoval
         ) { card in
-            Button("Remove \(card.bankName ?? "card")", role: .destructive) {
+            Button("Remove \(card.bankName ?? "token")", role: .destructive) {
                 Task { await remove(card.tokenUniqueReference) }
             }
             Button("Cancel", role: .cancel) { pendingRemoval = nil }
@@ -212,7 +212,7 @@ struct PayView: View {
         VStack(spacing: 10) {
             // Transaction history + receipts for this token.
             NavigationLink {
-                TransactionsView(tokenUniqueReference: card.tokenUniqueReference, cardName: card.bankName ?? "Card")
+                TransactionsView(tokenUniqueReference: card.tokenUniqueReference, cardName: card.bankName ?? "Token")
             } label: {
                 Label("Transactions & receipts", systemImage: "list.bullet.rectangle")
                     .font(.footnote.weight(.medium))
@@ -234,7 +234,7 @@ struct PayView: View {
                 Button {
                     pendingRemoval = card
                 } label: {
-                    Label("Remove card", systemImage: "trash")
+                    Label("Remove token", systemImage: "trash")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
@@ -256,9 +256,9 @@ struct PayView: View {
         defer { working = false }
         do {
             let selection = try await VeyraWallet.shared.setActiveToken(tokenUniqueReference)
-            // An answer: FAILED / CARD_NOT_FOUND when the card is no longer in this wallet.
+            // An answer: FAILED / CARD_NOT_FOUND when the token is no longer in this wallet.
             guard selection.selected else {
-                actionError = "This card can't be selected (\(selection.responseStatusReason ?? selection.responseStatus))."
+                actionError = "This token can't be selected (\(selection.responseStatusReason ?? selection.responseStatus))."
                 await reload()
                 return
             }
@@ -269,12 +269,12 @@ struct PayView: View {
         }
     }
 
-    /// Observe refusals **for one card** — a handler hears only its own token, so switching the
-    /// active card moves the registration rather than accumulating listeners.
+    /// Observe refusals **for one token** — a handler hears only its own token, so switching the
+    /// active token moves the registration rather than accumulating listeners.
     ///
     /// The two causes stay apart on purpose, because the advice differs. Connecting fixes
     /// `onRequireOnline`; it can never fix `onAmountExceedCardLimit`, whose cap is provisioned
-    /// with the card — so telling the payer to go online there would send them round a loop that
+    /// with the token — so telling the payer to go online there would send them round a loop that
     /// cannot succeed.
     private func naira(_ minorUnits: Int64) -> String {
         "₦" + String(format: "%.2f", Double(minorUnits) / 100)
@@ -291,15 +291,15 @@ struct PayView: View {
             forTokenUniqueReference: tokenUniqueReference,
             onRequireOnline: { event in
                 let amountMinorUnits = event.amountMinorUnits
-                refusal = "Connect to the internet — this card needs to refresh before it can pay "
+                refusal = "Connect to the internet — this token needs to refresh before it can pay "
                     + naira(amountMinorUnits) + "."
             },
             onAmountExceedCardLimit: { event in
                 let cardLimitMinorUnits = event.cardLimitMinorUnits
                 refusal = cardLimitMinorUnits.map {
-                    "This card can pay at most " + naira($0)
-                        + " in one payment — try a smaller amount, or another card."
-                } ?? "That amount is too large for this card — try a smaller amount, or another card."
+                    "This token can pay at most " + naira($0)
+                        + " in one payment — try a smaller amount, or another token."
+                } ?? "That amount is too large for this token — try a smaller amount, or another token."
             }
         )
         observedRefusalsFor = tokenUniqueReference
@@ -310,20 +310,20 @@ struct PayView: View {
         actionError = nil
         do {
             let removal = try await removeCard(tokenUniqueReference)
-            // Only APPROVED removed the card; anything else leaves it in the wallet, so say why.
+            // Only APPROVED removed the token; anything else leaves it in the wallet, so say why.
             guard removal.responseStatus == ResponseStatus.approved else {
                 actionError = removalError(removal)
                 return
             }
-            await reload() // card gone, next one promoted — the Active badge moves
+            await reload() // token gone, next one promoted — the Active badge moves
         } catch {
             actionError = String(describing: error)
         }
     }
 
     /// Remove (the visible CTA): backend deactivate, then the on-device wipe. If the backend call
-    /// fails the card stays put and the error surfaces — the user retries. Wiping locally anyway
-    /// would leave a token the backend still holds as live with no card on the device to show it.
+    /// fails the token stays put and the error surfaces — the user retries. Wiping locally anyway
+    /// would leave a token the backend still holds as live with no token on the device to show it.
     private func remove(_ tokenUniqueReference: String) async {
         pendingRemoval = nil
         actionError = nil
@@ -342,8 +342,8 @@ struct PayView: View {
         }
     }
 
-    /// Removes a card by the add-card attempt that created it; on `APPROVED` the SDK removes the card
-    /// from this phone. A card with no recorded ID is removed by its token reference.
+    /// Removes a token by the add-token attempt that created it; on `APPROVED` the SDK removes the token
+    /// from this phone. A token with no recorded ID is removed by its token reference.
     private func removeCard(_ tokenUniqueReference: String) async throws -> TokenStatusUpdateResponse {
         let removal: TokenStatusUpdateResponse
         if let clientRequestID = CardRequestIDs.get(tokenUniqueReference) {
@@ -355,25 +355,25 @@ struct PayView: View {
         return removal
     }
 
-    /// Why a card removal did not happen. Only a setup mistake throws; every other answer is an outcome.
+    /// Why a token removal did not happen. Only a setup mistake throws; every other answer is an outcome.
     private func removalError(_ r: TokenStatusUpdateResponse) -> String {
-        // Card removal is not a payment, so a request that never reached Veyra is FAILED with its
+        // Token removal is not a payment, so a request that never reached Veyra is FAILED with its
         // reason (never NOT_SENT): offline is the one worth its own wording.
         if r.responseStatusReason == "NO_NETWORK_CONNECTION" {
-            return "No internet connection — connect and try again. The card was not removed."
+            return "No internet connection — connect and try again. The token was not removed."
         }
         switch r.responseStatus {
         case ResponseStatus.pending:
             return "We couldn't confirm the removal yet (\(r.responseStatusReason ?? "pending")). Check again shortly."
         default:
-            return "The card could not be removed (\(r.responseStatusReason ?? r.responseStatus))."
+            return "The token could not be removed (\(r.responseStatusReason ?? r.responseStatus))."
         }
     }
 
     private func offsetY(index: Int, card: Token, in cards: [Token]) -> CGFloat {
         guard let selectedID else { return CGFloat(index) * 84 } // fanned: each peeks below the last
-        if card.id == selectedID { return 0 }                    // focused card at the top
-        // The rest compress into a tight stack under the focused card.
+        if card.id == selectedID { return 0 }                    // focused token at the top
+        // The rest compress into a tight stack under the focused token.
         let below = cards.filter { $0.id != selectedID }
         let position = below.firstIndex(where: { $0.id == card.id }) ?? 0
         return 250 + CGFloat(position) * 40
@@ -383,17 +383,17 @@ struct PayView: View {
         card.id == selectedID ? 1000 : Double(index)
     }
 
-    /// The active card can't start a payment while it must go online (exhausted
+    /// The active token can't start a payment while it must go online (exhausted
     /// keys) or the issuer has suspended it (polled status; unfreezes on a later ACTIVE poll).
     private func activeCardBlocked(_ cards: [Token]) -> Bool {
         guard let active = cards.first(where: { $0.isSelected }) else { return false }
         return active.requiresOnline || active.cardDataMissing || active.status == .suspended
     }
 
-    /// Subscribe to the two card-state pushes.
+    /// Subscribe to the two token-state pushes.
     ///
-    /// Registered once here rather than per card: the issuer can suspend a card while this screen
-    /// is *already up*, which is exactly when no re-read is coming and the card would otherwise
+    /// Registered once here rather than per token: the issuer can suspend a token while this screen
+    /// is *already up*, which is exactly when no re-read is coming and the token would otherwise
     /// stay drawn as usable until the customer taps it and it fails.
     ///
     /// Callbacks arrive on the main thread, so touching state here is safe. Registration is
@@ -401,7 +401,7 @@ struct PayView: View {
     private func observeCardState() {
         try? VeyraWallet.shared.observeTokenStatusChanged { _ in
             // Re-read rather than patching the row from the payload: the store is the source of
-            // truth and one card changing can change the list (a DEACTIVATED card leaves it).
+            // truth and one token changing can change the list (a DEACTIVATED token leaves it).
             Task { await reload() }
         }
         // Keys ran out, or a refresh replenished them — `requiresOnline` drives `activeCardBlocked`.
@@ -423,7 +423,7 @@ struct PayView: View {
     }
 }
 
-/// One card face — bank name + contactless glyph, masked DPAN, holder + expiry, and an
+/// One token face — bank name + contactless glyph, masked DPAN, holder + expiry, and an
 /// activation badge when the token still needs activating.
 private struct CardFace: View {
     let card: Token
@@ -444,14 +444,14 @@ private struct CardFace: View {
                         .background(.red.opacity(0.85), in: Capsule())
                         .foregroundStyle(.white)
                 } else if card.cardDataMissing {
-                    // The card's payment data is not on this phone: remove it and add it again.
+                    // The token's payment data is not on this phone: remove it and add it again.
                     Text("Remove and add again")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(.red.opacity(0.85), in: Capsule())
                         .foregroundStyle(.white)
                 } else if card.requiresOnline {
-                    // Frozen — the wallet must go online before this card can pay.
+                    // Frozen — the wallet must go online before this token can pay.
                     Text("Connect to internet")
                         .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -477,8 +477,8 @@ private struct CardFace: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("CARD HOLDER").font(.system(size: 9)).opacity(0.6)
-                    // The SDK derives the card's display name — scheme label + masked last four,
-                    // e.g. "AFRIGO ****1234". Blank on cards digitised before it supplied one.
+                    // The SDK derives the token's display name — scheme label + masked last four,
+                    // e.g. "AFRIGO ****1234". Blank on tokens digitised before it supplied one.
                     Text(card.cardHolderName.isEmpty ? "CARDHOLDER" : card.cardHolderName)
                         .font(.footnote.weight(.medium))
                 }
@@ -503,7 +503,7 @@ private struct CardFace: View {
         .frame(maxWidth: .infinity)
         .frame(height: 210)
         .background(gradient)
-        // A requires-online or suspended card renders frozen — desaturated, dimmed.
+        // A requires-online or suspended token renders frozen — desaturated, dimmed.
         .saturation(card.requiresOnline || card.cardDataMissing || isSuspended ? 0 : 1)
         .opacity(card.requiresOnline || card.cardDataMissing || isSuspended ? 0.55 : 1)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -515,7 +515,7 @@ private struct CardFace: View {
         .foregroundStyle(.white)
     }
 
-    /// Stable per-card gradient (keyed by the TUR) from a small dark, brand-adjacent palette.
+    /// Stable per-token gradient (keyed by the TUR) from a small dark, brand-adjacent palette.
     private var gradient: LinearGradient {
         let palettes: [[Color]] = [
             [Color(red: 0.10, green: 0.10, blue: 0.12), Color(red: 0.30, green: 0.05, blue: 0.08)], // black → crimson

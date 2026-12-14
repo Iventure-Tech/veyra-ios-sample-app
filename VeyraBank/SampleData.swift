@@ -73,7 +73,7 @@ enum DemoSession {
         UserDefaults.standard.object(forKey: signedInKey) as? Bool ?? true
     }
 
-    /// Log `customerID` in and tell the SDKs: they open that customer's cards and merchant.
+    /// Log `customerID` in and tell the SDKs: they open that customer's tokens and merchant.
     static func signIn(_ customerID: String = DemoSession.customerID) {
         UserDefaults.standard.set(customerID, forKey: customerKey)
         UserDefaults.standard.set(true, forKey: signedInKey)

@@ -103,7 +103,7 @@ struct GetPaidView: View {
     // Tap rail: CoreNFC reader + shared kernel; events drive this screen state.
     private enum TapState {
         case waiting                       // armed — hold the phones together
-        case dialogue                      // card connected, kernel dialogue running
+        case dialogue                      // token connected, kernel dialogue running
         case result(TapResult)
         case failed(String)
     }
@@ -683,7 +683,7 @@ struct GetPaidView: View {
                     .multilineTextAlignment(.center)
             case .dialogue:
                 ProgressView().tint(.white).scaleEffect(1.6)
-                // The sub-phase events narrate this window — card read, request sent, response
+                // The sub-phase events narrate this window — token read, request sent, response
                 // received — so the merchant sees progress instead of one static line.
                 Text(tapHint ?? "Reading — hold steady…")
                     .font(.footnote).foregroundStyle(.gray)
@@ -798,7 +798,7 @@ struct GetPaidView: View {
                 tapState = .dialogue
             case .unsupportedCard:
                 tapState = .waiting
-                tapHint = "Card not supported — ask for their Veyra wallet and try again"
+                tapHint = "Token not supported — ask for their Veyra wallet and try again"
             // The four tap sub-phases. The first is the customer's phone leaving the field
             // mid-read — a "hold steady" hint, not an outcome; the other three narrate the
             // online window.
@@ -806,7 +806,7 @@ struct GetPaidView: View {
                 tapHint = "Contact lost — hold the phones together"
             case .cardReadingComplete:
                 tapState = .dialogue
-                tapHint = "Card read — you can take the phone away"
+                tapHint = "Token read — you can take the phone away"
             case .sendingRequestOnline:
                 tapHint = "Contacting the bank…"
             case .receivingOnlineResponse:
@@ -902,7 +902,7 @@ struct GetPaidView: View {
                 .font(.title3).bold().foregroundStyle(.white)
             Text("₦\(Double(scanned.amountMinorUnits) / 100, specifier: "%.2f")")
                 .font(.system(size: 40, weight: .semibold)).foregroundStyle(.white)
-            // The QR carries the card's display name ("AFRIGO ****1234"); older QRs carry
+            // The QR carries the token's display name ("AFRIGO ****1234"); older QRs carry
             // none, so fall back to the last four.
             Text("\(scanned.cardholderName ?? "Card •••• \(scanned.maskedCard)") · amount read from the customer's QR")
                 .font(.footnote).foregroundStyle(.gray)

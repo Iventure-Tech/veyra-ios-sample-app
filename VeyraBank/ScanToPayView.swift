@@ -175,7 +175,7 @@ struct ScanToPayView: View {
         do {
             let outcome = try await VeyraWallet.shared.payScannedContext(payment)
             // NOT_SENT: nothing was sent — stay on confirm with the reason and let the customer pay
-            // the same QR again once it is fixed (cancelled sheet, card needs refreshing, offline…).
+            // the same QR again once it is fixed (cancelled sheet, token needs refreshing, offline…).
             if outcome.responseStatus == ResponseStatus.notSent {
                 // Cancelled before it was sent (Cancel payment): nothing left the phone — go back.
                 if outcome.responseStatusReason == "CANCELLED" {
@@ -187,8 +187,8 @@ struct ScanToPayView: View {
                 case "AUTH_CANCELLED":
                     confirmError = nil
                 case "DEVICE_NOT_BOUND":
-                    // Retrying can never succeed here — only removing the card and adding it again.
-                    confirmError = "This card can't pay on this phone — remove it and add it again on this phone"
+                    // Retrying can never succeed here — only removing the token and adding it again.
+                    confirmError = "This token can't pay on this phone — remove it and add it again on this phone"
                 default:
                     confirmError = outcome.message ?? outcome.responseStatusReason
                 }

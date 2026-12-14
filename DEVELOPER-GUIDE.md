@@ -69,7 +69,7 @@ Granting location is the one thing your app controls.
 
 | Group | Signals |
 |---|---|
-| Phone and app | form factor (phone, tablet, watch or other), iOS version and build, hardware model, your app's bundle id, version and build, the team id you configured (`appleTeamID`), the SDK version, uptime; on card calls, when the app was first installed |
+| Phone and app | form factor (phone, tablet, watch or other), iOS version and build, hardware model, your app's bundle id, version and build, the team id you configured (`appleTeamID`), the SDK version; on card calls, when the app was first installed |
 | Integrity | jailbroken (and what was found), simulator, debugger attached, a hooking framework in the process |
 | Location | position, accuracy, age of the fix, mock location (iOS 15 and later); only with your app's location permission |
 | Network | network type (Wi-Fi, cellular), VPN active, the phone's public IP address |
@@ -78,7 +78,8 @@ Granting location is the one thing your app controls.
 
 Sent as `NOT_SUPPORTED_ON_PLATFORM` on iOS, because iOS doesn't expose them or has no equivalent:
 security patch level, app signing digest (App Attest proves the app instead), developer options, USB
-debugging, SIM details, accessibility services and overlays. `NO_BASELINE` is normal: it means there
+debugging, SIM details, accessibility services and overlays. Uptime too: Apple's privacy rules don't
+allow an SDK to send it. `NO_BASELINE` is normal: it means there
 was nothing yet to compare with (a first key refresh).
 
 ### Location
@@ -137,6 +138,40 @@ prevention and security and sent to Veyra with the payment:
 - device and app information: hardware model, iOS version and build, bundle id and version;
 - the phone's public IP address, which Cloudflare also sees when the SDK looks it up;
 - the device-state facts in the table above, which also travel, sealed, inside each customer QR.
+
+### The SDK's privacy manifest
+
+From 3.0.11 the SDK ships Apple's privacy manifest, `PrivacyInfo.xcprivacy`, and Xcode adds it to your
+app's privacy report. There is nothing to add to your project: with Swift Package Manager it comes as a
+resource of the SDK's `VeyraCommon` target, and with CocoaPods as the `VeyraKMP_Privacy` resource bundle.
+It declares:
+
+- **No tracking**, and no tracking domains.
+- **Two "required reason" APIs:** user defaults (`CA92.1`: one flag that tells a fresh install from a
+  reinstall) and file timestamps (`C617.1`: when your app's Documents folder was created, sent as when the
+  app was first installed). The SDK reads nothing else on Apple's list, and its release fails if that
+  changes without the manifest.
+- **The data the SDK sends to Veyra**, all for app functionality (payments, adding cards and fraud
+  prevention), linked to the user and not used for tracking: precise and approximate location, the device ID, name, email address, phone number, physical address, user ID, payment info (bank account number), other financial info (BVN) and other diagnostic data.
+
+The manifest names Apple's data types only. These are the fields behind each, for your App Store privacy details:
+
+| Apple data type | Fields the SDK sends | When |
+|---|---|---|
+| Precise location | latitude and longitude, accuracy, age of the fix, mock location | fraud evidence on payments and card calls, when your app has precise location permission |
+| Coarse location | the same, approximate | as above, when your app has only approximate location permission |
+| Device ID | the vendor identifier (`identifierForVendor`) | payments, fraud evidence and support log lines |
+| Name | account holder name; merchant name | adding a card; merchant sign-up |
+| Email address | email address | adding a card; merchant sign-up |
+| Phone number | mobile number | adding a card; merchant sign-up |
+| Physical address | account holder address; merchant city and state | adding a card; merchant sign-up |
+| User ID | your customer id for the cardholder | adding a card |
+| Payment info | bank account number | adding a card; merchant sign-up |
+| Other financial info | BVN | adding a card; merchant sign-up |
+| Other diagnostic data | device and app facts (the table above), the phone's public IP address; support log lines | fraud evidence; support logs |
+
+Xcode's report helps you fill in your app's privacy details on App Store Connect; it doesn't fill them
+in for you, so the disclosures above still apply.
 
 The SDK reads nothing on other apps' screens and nothing about their content.
 

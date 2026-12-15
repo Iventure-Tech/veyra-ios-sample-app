@@ -9,7 +9,7 @@ options:
 packages:
   VeyraSDK:
     url: https://github.com/Iventure-Tech/veyra-sdk-ios
-    exactVersion: 3.0.10
+    exactVersion: 3.0.11
 targets:
   VeyraBank:
     type: application
